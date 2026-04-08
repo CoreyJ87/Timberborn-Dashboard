@@ -1,73 +1,117 @@
-# React + TypeScript + Vite
+# Timberborn Dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A real-time web dashboard for [Timberborn](https://store.steampowered.com/app/1062090/Timberborn/) that displays live game data — resources, population, power, weather, water, wellbeing, districts, statistics, and HTTP levers — sourced from the [MoreHttpApi](https://github.com/CoreyJ87/TimberbornMods/tree/main/MoreHttpApi) mod.
 
-Currently, two official plugins are available:
+Supports two data transport modes that can be swapped via a single environment variable:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **WebSocket mode** (default when `VITE_WS_URL` is set) — the game pushes data as it changes; no polling
+- **HTTP polling mode** (fallback) — periodically fetches each endpoint on configurable intervals
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Requirements
 
-## Expanding the ESLint configuration
+- Timberborn with the **MoreHttpApi** mod installed and running
+  - HTTP API on port `8080` (default)
+  - WebSocket server on port `8081` (optional, for WS mode)
+- Node.js 24+ / pnpm (for local dev)
+- Docker (for production deployment)
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+---
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Configuration
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Copy `.env` and set your game's IP address:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cp .env .env.local
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+```env
+# HTTP API base URL (always required)
+VITE_API_URL=http://192.168.1.161:8080
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+# WebSocket URL — set this to enable WebSocket mode.
+# Remove or leave blank to fall back to HTTP polling mode.
+VITE_WS_URL=ws://192.168.1.161:8081
 ```
+
+### WebSocket mode vs HTTP polling mode
+
+| | WebSocket mode | HTTP polling mode |
+|---|---|---|
+| Enable | Set `VITE_WS_URL` | Remove `VITE_WS_URL` |
+| Data delivery | Game pushes on change | Dashboard polls on interval |
+| Latency | Real-time | 10–60 seconds depending on endpoint |
+| Game API required | Port 8080 + 8081 | Port 8080 only |
+
+In both modes, levers, automation, and misc data are always fetched via HTTP since they don't have WebSocket topics.
+
+---
+
+## Local Development
+
+```bash
+pnpm install
+pnpm dev
+```
+
+The dev server runs on `http://localhost:5173`. HTTP API calls are proxied through Vite to avoid CORS issues. Proxy errors when the game is offline are silently suppressed.
+
+---
+
+## Production (Docker)
+
+Build and run with Docker Compose:
+
+```bash
+docker compose up -d --build
+```
+
+The dashboard is served on port `3000`.
+
+To point it at a different game host at build time:
+
+```bash
+docker compose build --build-arg VITE_API_URL=http://192.168.1.161:8080
+```
+
+> **Note:** `VITE_WS_URL` is a runtime browser environment variable and must be baked in at build time. If you change the game's IP, rebuild the image.
+
+---
+
+## Project Structure
+
+```
+src/
+├── components/          # Dashboard card components (one per data domain)
+│   ├── Dashboard.tsx    # Main layout
+│   ├── TimeCard.tsx
+│   ├── WeatherCard.tsx
+│   ├── ResourcesCard.tsx
+│   ├── PopulationCard.tsx
+│   ├── PowerCard.tsx
+│   ├── WaterCard.tsx
+│   ├── WellbeingCard.tsx
+│   ├── DistrictsCard.tsx
+│   ├── StatisticsCard.tsx
+│   ├── LeversCard.tsx
+│   ├── AutomationCard.tsx
+│   └── ConnectionStatus.tsx
+├── hooks/
+│   ├── use-api.ts       # All data hooks; handles WS vs HTTP mode switching
+│   └── use-websocket.ts # WebSocket connection, subscribe, reconnect logic
+├── lib/
+│   └── api.ts           # HTTP fetch functions for all endpoints
+└── types/
+    └── api.ts           # TypeScript types matching MoreHttpApi response shapes
+```
+
+---
+
+## Offline Behavior
+
+When the game is unreachable (either no WebSocket connection or HTTP timeouts), the dashboard:
+- Shows a **Disconnected** badge in the top-right corner
+- Displays **"Game Offline"** in each card instead of stale or missing data
+- Automatically reconnects with exponential backoff (WebSocket mode) or resumes polling once reachable again (HTTP mode)
