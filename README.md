@@ -1,6 +1,6 @@
 # Timberborn Dashboard
 
-A real-time web dashboard for [Timberborn](https://store.steampowered.com/app/1062090/Timberborn/) that displays live game data — resources, population, power, weather, water, wellbeing, districts, statistics, and HTTP levers — sourced from the [MoreHttpApi](https://github.com/CoreyJ87/TimberbornMods/tree/main/MoreHttpApi) mod.
+A real-time web dashboard for [Timberborn](https://store.steampowered.com/app/1062090/Timberborn/) that displays live game data — resources, population, power, weather, water, wellbeing, districts, statistics, and HTTP levers — sourced from the [MoreHttpApi](https://github.com/CoreyJ87/TimberbornMods/tree/feature/more-http-api-endpoints/MoreHttpApi) mod.
 
 Supports two data transport modes that can be swapped via a single environment variable:
 
